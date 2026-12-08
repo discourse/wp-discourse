@@ -125,7 +125,7 @@ To create a coherent top menu, see our tutorial on how to make a [Custom nav hea
 
 #### 2.6.6 12/04/2026
 
-- Fix email handling in the DiscourseConnect Client login response.
+- Fix email handling and empty secret validation in the DiscourseConnect Client login response.
 
 #### 2.6.5 11/25/2026
 
