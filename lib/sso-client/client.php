@@ -181,6 +181,10 @@ class Client extends SSOClientBase {
 	 * @return boolean
 	 */
 	private function is_valid_signature() {
+		if ( empty( $this->get_sso_secret() ) ) {
+			return false;
+		}
+
 		$sso = urldecode( $this->get_sso_response( 'raw' ) );
 
 		return hash_hmac( 'sha256', $sso, $this->get_sso_secret() ) === $this->get_sso_signature();

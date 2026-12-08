@@ -421,6 +421,26 @@ class SSOClientTest extends UnitTest {
 		$this->assertEquals( 'http://localhost:8888/привет-мир/', $parse_result );
     }
 
+    /**
+     * parse_request does not authenticate a response when the secret is empty.
+     */
+    public function test_parse_request_empty_secret() {
+		$options               = self::$plugin_options;
+		$options['sso-secret'] = '';
+		$this->sso_client->setup_options( $options );
+		add_user_meta( $this->user_id, 'discourse_sso_user_id', '113' );
+		$this->secret = '';
+		$this->set_payload( array( 'external_id' => '113' ) );
+
+		$this->sso_client->parse_request();
+
+		$this->assertNotEquals( $this->user_id, get_current_user_id() );
+		$this->assertFalse( is_user_logged_in() );
+
+		$log = $this->get_last_log();
+		$this->assertMatchesRegularExpression( '/sso_client.ERROR: parse_request.invalid_signature/', $log );
+    }
+
     protected function setup_sync_by_email() {
 		$options                                   = self::$plugin_options;
 		$options['sso-client-sync-by-email']       = 1;
