@@ -152,6 +152,11 @@ class Client extends SSOClientBase {
 			return;
 		}
 
+		if ( ! $this->get_sso_response() ) {
+			$this->logger->error( 'parse_request.invalid_response' );
+			return;
+		}
+
 		$user_id = $this->get_user_id();
 
 		if ( is_wp_error( $user_id ) ) {
@@ -176,6 +181,10 @@ class Client extends SSOClientBase {
 	 * @return boolean
 	 */
 	private function is_valid_signature() {
+		if ( empty( $this->get_sso_secret() ) ) {
+			return false;
+		}
+
 		$sso = urldecode( $this->get_sso_response( 'raw' ) );
 
 		return hash_hmac( 'sha256', $sso, $this->get_sso_secret() ) === $this->get_sso_signature();
@@ -201,6 +210,10 @@ class Client extends SSOClientBase {
 			if ( get_user_meta( $user_id, 'discourse_sso_user_id', true ) ) {
 				return $this->redirect_to( $redirect );
 			} else {
+				if ( ! Nonce::get_instance()->verify( $this->get_sso_response( 'nonce' ), '_discourse_sso' ) ) {
+					return new \WP_Error( 'expired_nonce' );
+				}
+
 				$discourse_email = $this->get_sso_response( 'email' );
 				$wp_email        = wp_get_current_user()->user_email;
 				if ( $discourse_email === $wp_email ) {
@@ -436,12 +449,19 @@ class Client extends SSOClientBase {
 		$response = array();
 
 		parse_str( $sso, $response );
+		$email    = isset( $response['email'] ) ? $response['email'] : '';
 		$response = array_map( 'rawurldecode', $response );
 		$response = array_map( 'sanitize_text_field', $response );
 
 		if ( empty( $response['external_id'] ) ) {
 			return null;
 		}
+
+		if ( ! is_string( $email ) || ! is_email( $email ) || sanitize_email( $email ) !== $email ) {
+			return null;
+		}
+
+		$response['email'] = $email;
 
 		if ( ! empty( $return_key ) && isset( $response[ $return_key ] ) ) {
 			return $response[ $return_key ];

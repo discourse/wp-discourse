@@ -173,7 +173,6 @@ class SSOClientTest extends UnitTest {
      */
     public function test_parse_request_get_user_failed() {
 		$this->query_args['username'] = '';
-		$this->query_args['email']    = '';
 		$this->payload                = base64_encode( http_build_query( $this->query_args ) );
 		$_GET['sso']                  = $this->payload;
 		$_GET['sig']                  = rawurlencode( hash_hmac( 'sha256', $this->payload, $this->secret ) );
@@ -216,6 +215,244 @@ class SSOClientTest extends UnitTest {
 		$log = $this->get_last_log();
 		$this->assertMatchesRegularExpression( '/sso_client.ERROR: parse_request.get_user_id/', $log );
 		$this->assertMatchesRegularExpression( '/"code":"no_matching_user"/', $log );
+    }
+
+    /**
+     * parse_request does not match an existing user to an email that only matches after a second decode.
+     */
+    public function test_parse_request_sync_by_email_double_encoded_email() {
+		$this->setup_sync_by_email();
+		$victim_id = self::factory()->user->create( array( 'user_email' => 'victim-a@example.test' ) );
+		$this->set_payload(
+			array(
+				'email'       => "victim-a%40example.test%3Ca'%3E@attacker.example",
+				'external_id' => '101',
+				'username'    => 'attacker_a',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertTrue( is_user_logged_in() );
+		$this->assertNotEquals( $victim_id, get_current_user_id() );
+		$this->assertEmpty( get_user_meta( $victim_id, 'discourse_sso_user_id', true ) );
+    }
+
+    /**
+     * parse_request does not link a logged in user to an email that only matches after a second decode.
+     */
+    public function test_parse_request_logged_in_double_encoded_email() {
+		$victim_id = self::factory()->user->create( array( 'user_email' => 'victim-b@example.test' ) );
+		wp_set_current_user( $victim_id );
+		$this->set_payload(
+			array(
+				'email'       => "victim-b%40example.test%3Ca'%3E@attacker.example",
+				'external_id' => '102',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertEmpty( get_user_meta( $victim_id, 'discourse_sso_user_id', true ) );
+		$this->assertEquals( 1, get_user_meta( $victim_id, 'discourse_mismatched_emails', true ) );
+    }
+
+    /**
+     * parse_request does not match an existing user to an email that only matches after removing percent-encoded octets.
+     */
+    public function test_parse_request_sync_by_email_percent_encoded_octet() {
+		$this->setup_sync_by_email();
+		$victim_id = self::factory()->user->create( array( 'user_email' => 'victim-c@example.test' ) );
+		$this->set_payload(
+			array(
+				'email'       => 'victim-c%2541@example.test',
+				'external_id' => '103',
+				'username'    => 'attacker_c',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertTrue( is_user_logged_in() );
+		$this->assertNotEquals( $victim_id, get_current_user_id() );
+		$this->assertEquals( 'victim-c%2541@example.test', wp_get_current_user()->user_email );
+    }
+
+    /**
+     * parse_request does not link a logged in user to an email that only matches after removing percent-encoded octets.
+     */
+    public function test_parse_request_logged_in_percent_encoded_octet() {
+		$victim_id = self::factory()->user->create( array( 'user_email' => 'victim-d@example.test' ) );
+		wp_set_current_user( $victim_id );
+		$this->set_payload(
+			array(
+				'email'       => 'victim-d%2541@example.test',
+				'external_id' => '107',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertEmpty( get_user_meta( $victim_id, 'discourse_sso_user_id', true ) );
+		$this->assertEquals( 1, get_user_meta( $victim_id, 'discourse_mismatched_emails', true ) );
+    }
+
+    /**
+     * parse_request links a logged in user with a matching email.
+     *
+     * @dataProvider linkable_emails
+     */
+    public function test_parse_request_logged_in_matching_email( $email, $external_id ) {
+		$user_id = self::factory()->user->create( array( 'user_email' => $email ) );
+		wp_set_current_user( $user_id );
+		$this->set_payload(
+			array(
+				'email'       => $email,
+				'external_id' => $external_id,
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertEquals( $external_id, get_user_meta( $user_id, 'discourse_sso_user_id', true ) );
+		$this->assertEquals( 1, get_user_meta( $user_id, 'discourse_sso_client_synced', true ) );
+    }
+
+    public function linkable_emails() {
+		return array(
+			array( 'linked@example.test', '110' ),
+			array( 'first+linked@example.test', '111' ),
+			array( "o'linked@example.test", '112' ),
+		);
+    }
+
+    /**
+     * parse_request does not link a logged in user without a valid nonce.
+     */
+    public function test_parse_request_logged_in_invalid_nonce() {
+		$user_id = self::factory()->user->create( array( 'user_email' => 'linking@example.test' ) );
+		wp_set_current_user( $user_id );
+		$this->set_payload(
+			array(
+				'email'       => 'linking@example.test',
+				'external_id' => '108',
+				'nonce'       => 'invalid',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertEmpty( get_user_meta( $user_id, 'discourse_sso_user_id', true ) );
+
+		$log = $this->get_last_log();
+		$this->assertMatchesRegularExpression( '/"code":"expired_nonce"/', $log );
+    }
+
+    /**
+     * parse_request rejects a response without an email.
+     */
+    public function test_parse_request_missing_email() {
+		add_user_meta( $this->user_id, 'discourse_sso_user_id', '109' );
+		unset( $this->query_args['email'] );
+		$this->set_payload( array( 'external_id' => '109' ) );
+
+		$this->sso_client->parse_request();
+
+		$this->assertFalse( is_user_logged_in() );
+
+		$log = $this->get_last_log();
+		$this->assertMatchesRegularExpression( '/sso_client.ERROR: parse_request.invalid_response/', $log );
+    }
+
+    /**
+     * parse_request rejects a response with an invalid email.
+     */
+    public function test_parse_request_invalid_email() {
+		$this->setup_sync_by_email();
+		$this->set_payload(
+			array(
+				'email'       => 'not-an-email',
+				'external_id' => '104',
+				'username'    => 'invalid_email',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertFalse( is_user_logged_in() );
+		$this->assertFalse( get_user_by( 'login', 'invalid_email' ) );
+
+		$log = $this->get_last_log();
+		$this->assertMatchesRegularExpression( '/sso_client.ERROR: parse_request.invalid_response/', $log );
+    }
+
+    /**
+     * parse_request matches an existing user whose email contains a plus sign.
+     */
+    public function test_parse_request_sync_by_email_plus_sign() {
+		$this->setup_sync_by_email();
+		$user_id = self::factory()->user->create( array( 'user_email' => 'first+second@example.test' ) );
+		$this->set_payload(
+			array(
+				'email'       => 'first+second@example.test',
+				'external_id' => '105',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertEquals( $user_id, get_current_user_id() );
+    }
+
+    /**
+     * parse_request redirects to a return url with non-latin characters.
+     */
+    public function test_parse_request_non_latin_return_url() {
+		add_user_meta( $this->user_id, 'discourse_sso_user_id', '106' );
+		$this->set_payload(
+			array(
+				'external_id'    => '106',
+				'return_sso_url' => utf8_uri_encode( 'http://localhost:8888/привет-мир/' ),
+			)
+		);
+
+		$parse_result = $this->sso_client->parse_request();
+
+		$this->assertEquals( 'http://localhost:8888/привет-мир/', $parse_result );
+    }
+
+    /**
+     * parse_request does not authenticate a response when the secret is empty.
+     */
+    public function test_parse_request_empty_secret() {
+		$options               = self::$plugin_options;
+		$options['sso-secret'] = '';
+		$this->sso_client->setup_options( $options );
+		add_user_meta( $this->user_id, 'discourse_sso_user_id', '113' );
+		$this->secret = '';
+		$this->set_payload( array( 'external_id' => '113' ) );
+
+		$this->sso_client->parse_request();
+
+		$this->assertNotEquals( $this->user_id, get_current_user_id() );
+		$this->assertFalse( is_user_logged_in() );
+
+		$log = $this->get_last_log();
+		$this->assertMatchesRegularExpression( '/sso_client.ERROR: parse_request.invalid_signature/', $log );
+    }
+
+    protected function setup_sync_by_email() {
+		$options                                   = self::$plugin_options;
+		$options['sso-client-sync-by-email']       = 1;
+		$options['sso-client-disable-create-user'] = 0;
+		$this->sso_client->setup_options( $options );
+    }
+
+    protected function set_payload( $args ) {
+		$this->query_args = array_merge( $this->query_args, $args );
+		$this->payload    = base64_encode( http_build_query( $this->query_args ) );
+		$_GET['sso']      = $this->payload;
+		$_GET['sig']      = rawurlencode( hash_hmac( 'sha256', $this->payload, $this->secret ) );
     }
 
     public function invalid_update_user_filter( $updated_user, $query ) {
