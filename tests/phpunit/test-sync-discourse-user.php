@@ -121,6 +121,12 @@ class SyncDiscourseUserTest extends UnitTest {
 
         // Ensure the post meta is updated correctly.
         $this->assertEquals( get_user_meta( $user->ID, 'discourse_username', true ), $discourse_user->username );
+
+        // Destroy the user
+        if ( version_compare( get_bloginfo( 'version' ), '5.3', '<' ) ) {
+			wp_set_current_user( 0 );
+        }
+        wp_delete_user( $user_id );
     }
 
     /**
@@ -224,6 +230,22 @@ class SyncDiscourseUserTest extends UnitTest {
     }
 
     /**
+     * update_user does not match by email when a user is created with DiscourseConnect and the DiscourseConnect Client.
+     */
+    public function test_update_user_created_does_not_match_by_email_with_sso_client() {
+		$linked_id = $this->update_user_by_email(
+			'user_created',
+			array(
+				'enable-sso'         => 1,
+				'sso-client-enabled' => 1,
+			)
+		);
+
+		$this->assertEmpty( $linked_id );
+		$this->assertMatchesRegularExpression( '/webhook_user.WARNING: update_user.user_not_found/', $this->get_last_log() );
+    }
+
+    /**
      * update_user does not match by email when a user is updated.
      */
     public function test_update_user_updated_does_not_match_by_email() {
@@ -250,7 +272,7 @@ class SyncDiscourseUserTest extends UnitTest {
         // Setup request
         $this->payload              = $this->response_body_file( 'webhook_user' );
         $payload                    = json_decode( $this->payload );
-        $payload->user->external_id = 7;
+        $payload->user->external_id = 999999;
         $this->payload              = json_encode( $payload );
         $this->signature            = hash_hmac( 'sha256', $this->payload, self::$plugin_options['webhook-secret'] );
         $this->request->set_header( 'X-Discourse-Event-Signature', "sha256={$this->signature}" );
