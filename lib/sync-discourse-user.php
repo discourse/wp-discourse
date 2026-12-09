@@ -86,6 +86,10 @@ class SyncDiscourseUser extends DiscourseBase {
 			if ( $external_id ) {
 				$wordpress_user = get_user_by( 'id', $external_id );
 				}
+
+			if ( ! $wordpress_user && ! empty( $this->options['enable-sso'] ) && ! empty( $discourse_email ) ) {
+				$wordpress_user = get_user_by( 'email', $discourse_email );
+			}
     }
 
     if ( in_array( $data->event, array( 'user_updated', 'user_confirmed_email' ), true ) ) {

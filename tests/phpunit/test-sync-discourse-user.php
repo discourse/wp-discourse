@@ -199,24 +199,48 @@ class SyncDiscourseUserTest extends UnitTest {
     }
 
     /**
-     * update_user does not match by email when a user is created.
+     * update_user does not match by email when a user is created without DiscourseConnect.
      */
     public function test_update_user_created_does_not_match_by_email() {
-		$this->assert_not_matched_by_email( 'user_created', array( 'webhook-match-user-email' => 1 ) );
+		$linked_id = $this->update_user_by_email(
+			'user_created',
+			array(
+				'enable-sso'               => 0,
+				'webhook-match-user-email' => 1,
+			)
+		);
+
+		$this->assertEmpty( $linked_id );
+		$this->assertMatchesRegularExpression( '/webhook_user.WARNING: update_user.user_not_found/', $this->get_last_log() );
+    }
+
+    /**
+     * update_user matches by email when a user is created with DiscourseConnect.
+     */
+    public function test_update_user_created_matches_by_email_with_discourse_connect() {
+		$linked_id = $this->update_user_by_email( 'user_created', array( 'enable-sso' => 1 ) );
+
+		$this->assertNotEmpty( $linked_id );
     }
 
     /**
      * update_user does not match by email when a user is updated.
      */
     public function test_update_user_updated_does_not_match_by_email() {
-		$this->assert_not_matched_by_email( 'user_updated', array( 'webhook-match-user-email' => 1 ) );
+		$linked_id = $this->update_user_by_email( 'user_updated', array( 'webhook-match-user-email' => 1 ) );
+
+		$this->assertEmpty( $linked_id );
+		$this->assertMatchesRegularExpression( '/webhook_user.WARNING: update_user.user_not_found/', $this->get_last_log() );
     }
 
     /**
      * update_user does not match by email when a user confirms their email and matching by email is disabled.
      */
     public function test_update_user_confirmed_email_match_by_email_disabled() {
-		$this->assert_not_matched_by_email( 'user_confirmed_email', array( 'webhook-match-user-email' => 0 ) );
+		$linked_id = $this->update_user_by_email( 'user_confirmed_email', array( 'webhook-match-user-email' => 0 ) );
+
+		$this->assertEmpty( $linked_id );
+		$this->assertMatchesRegularExpression( '/webhook_user.WARNING: update_user.user_not_found/', $this->get_last_log() );
     }
 
     /**
@@ -226,7 +250,7 @@ class SyncDiscourseUserTest extends UnitTest {
         // Setup request
         $this->payload              = $this->response_body_file( 'webhook_user' );
         $payload                    = json_decode( $this->payload );
-        $payload->user->external_id = 999999;
+        $payload->user->external_id = 7;
         $this->payload              = json_encode( $payload );
         $this->signature            = hash_hmac( 'sha256', $this->payload, self::$plugin_options['webhook-secret'] );
         $this->request->set_header( 'X-Discourse-Event-Signature', "sha256={$this->signature}" );
@@ -245,11 +269,11 @@ class SyncDiscourseUserTest extends UnitTest {
         $this->assertMatchesRegularExpression( '/webhook_user.WARNING: update_user.user_not_found/', $log );
     }
 
-    protected function assert_not_matched_by_email( $event, $options ) {
+    protected function update_user_by_email( $event, $options ) {
 		$this->sync_user->setup_options( array_merge( self::$plugin_options, $options ) );
 		$payload                    = json_decode( $this->response_body_file( 'webhook_user' ) );
 		$payload->user->external_id = null;
-		$payload->user->email       = "$event@example.test";
+		$payload->user->email       = uniqid( 'webhook-' ) . '@example.test';
 		$this->payload              = wp_json_encode( $payload );
 		$this->signature            = hash_hmac( 'sha256', $this->payload, self::$plugin_options['webhook-secret'] );
 		$this->request->set_header( 'X-Discourse-Event-Signature', "sha256={$this->signature}" );
@@ -259,9 +283,9 @@ class SyncDiscourseUserTest extends UnitTest {
 
 		$this->sync_user->update_user( $this->request );
 
-		$this->assertEmpty( get_user_meta( $user_id, 'discourse_sso_user_id', true ) );
+		$linked_id = get_user_meta( $user_id, 'discourse_sso_user_id', true );
+		wp_delete_user( $user_id );
 
-		$log = $this->get_last_log();
-		$this->assertMatchesRegularExpression( '/webhook_user.WARNING: update_user.user_not_found/', $log );
+		return $linked_id;
     }
 }
