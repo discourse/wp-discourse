@@ -646,13 +646,8 @@ class SSOSettings {
 		$this->form_helper->checkbox_input(
 			'sso-client-allow-missing-email',
 			'discourse_sso_client',
-			__( 'Allow Discourse users to log in when Discourse does not send their email address.', 'wp-discourse' ),
-			__(
-				"Only Discourse users already linked to a WordPress account can log in without an email address. Linking accounts,
-            syncing users by email and creating users need 'email' in Discourse's 'discourse connect provider claims' setting.
-            Removing 'email' from that setting does not stop Discourse sending email addresses through user webhooks or the API.",
-				'wp-discourse'
-			)
+			__( 'Allow logins when Discourse does not send email addresses.', 'wp-discourse' ),
+			__( "Enable this if you have removed 'email' from Discourse's 'discourse connect provider claims' setting.", 'wp-discourse' )
 		);
 	}
 
