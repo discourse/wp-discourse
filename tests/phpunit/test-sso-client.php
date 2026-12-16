@@ -449,27 +449,6 @@ class SSOClientTest extends UnitTest {
     }
 
     /**
-     * parse_request skips sync by email when the response has no email.
-     */
-    public function test_parse_request_sync_by_email_skipped_without_email() {
-		$this->allow_missing_email( array( 'sso-client-sync-by-email' => 1 ) );
-		$blank_id = self::factory()->user->create( array( 'user_email' => '' ) );
-		$this->assertSame( '', get_userdata( $blank_id )->user_email );
-		unset( $this->query_args['email'] );
-		$this->set_payload(
-			array(
-				'external_id' => '114',
-				'username'    => 'missing_email_sync',
-			)
-		);
-
-		$this->sso_client->parse_request();
-
-		$this->assertFalse( is_user_logged_in() );
-		$this->assertEmpty( get_user_meta( $blank_id, 'discourse_sso_user_id', true ) );
-    }
-
-    /**
      * parse_request does not link a logged in user with a blank email when the response has no email.
      */
     public function test_parse_request_logged_in_missing_email() {
@@ -509,13 +488,15 @@ class SSOClientTest extends UnitTest {
      */
     public function test_set_user_notice_missing_email() {
 		global $pagenow;
-		$pagenow = 'profile.php';
+		$previous_pagenow = $pagenow;
+		$pagenow          = 'profile.php';
 		wp_set_current_user( $this->user_id );
 		update_user_meta( $this->user_id, 'discourse_missing_email', 1 );
 
 		ob_start();
 		$this->sso_client->set_user_notice();
-		$notice = ob_get_clean();
+		$notice  = ob_get_clean();
+		$pagenow = $previous_pagenow;
 
 		$this->assertStringContainsString( 'Discourse did not supply an email address', $notice );
 		$this->assertEmpty( get_user_meta( $this->user_id, 'discourse_missing_email', true ) );

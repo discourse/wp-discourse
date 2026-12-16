@@ -460,7 +460,6 @@ class LogViewer {
 				$contents     .= "\n### WP Discourse Settings (Secrets Excluded) ###\n\n";
 				$excluded_keys = array(
 					'url',
-					'key',
 					'secret',
 					'text',
 					'publish-username',
@@ -472,7 +471,7 @@ class LogViewer {
 				);
 
 				foreach ( $this->get_options() as $key => $value ) {
-						$exclude = false;
+						$exclude = 'api-key' === $key;
 
 						foreach ( $excluded_keys as $excluded_key ) {
 								if ( strpos( $key, $excluded_key ) !== false ) {
