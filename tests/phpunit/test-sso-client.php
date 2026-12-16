@@ -489,14 +489,14 @@ class SSOClientTest extends UnitTest {
     public function test_set_user_notice_missing_email() {
 		global $pagenow;
 		$previous_pagenow = $pagenow;
-		$pagenow          = 'profile.php';
+		$pagenow          = 'profile.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
 		wp_set_current_user( $this->user_id );
 		update_user_meta( $this->user_id, 'discourse_missing_email', 1 );
 
 		ob_start();
 		$this->sso_client->set_user_notice();
 		$notice  = ob_get_clean();
-		$pagenow = $previous_pagenow;
+		$pagenow = $previous_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
 
 		$this->assertStringContainsString( 'Discourse did not supply an email address', $notice );
 		$this->assertEmpty( get_user_meta( $this->user_id, 'discourse_missing_email', true ) );

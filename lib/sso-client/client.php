@@ -47,11 +47,9 @@ class Client extends SSOClientBase {
 			$mismatched_emails = get_user_meta( $user_id, 'discourse_mismatched_emails', true );
 
 			if ( $missing_email ) {
-				$error_message = __(
-					'<div class="notice notice-error is-dismissible"><p>Discourse did not supply an email address for your account, so it could not be linked.
-                     Contact a site administrator.</p></div>',
-					'wp-discourse'
-				);
+				$error_message = '<div class="notice notice-error is-dismissible"><p>' .
+					__( 'Discourse did not supply an email address for your account, so it could not be linked. Contact a site administrator.', 'wp-discourse' ) .
+					'</p></div>';
 
 				delete_user_meta( $user_id, 'discourse_missing_email' );
 
