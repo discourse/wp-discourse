@@ -126,9 +126,7 @@ To create a coherent top menu, see our tutorial on how to make a [Custom nav hea
 #### 2.6.7 12/15/2026
 
 - Add an 'Allow Logins Without Email' setting for the DiscourseConnect Client.
-- Return an error when getting a Discourse user by an empty email.
 - Only match Update Userdata webhook users by email after they confirm their email, unless WordPress is the DiscourseConnect provider.
-- Add the "User confirmed e-mail" event to your Discourse webhook to keep matching Update Userdata webhook users by email.
 - Include the 'Single User API Key Publication' setting in the logs meta file.
 
 #### 2.6.6 12/04/2026
