@@ -449,6 +449,27 @@ class SSOClientTest extends UnitTest {
     }
 
     /**
+     * parse_request skips sync by email when the response has no email.
+     */
+    public function test_parse_request_sync_by_email_skipped_without_email() {
+		$this->allow_missing_email( array( 'sso-client-sync-by-email' => 1 ) );
+		unset( $this->query_args['email'] );
+		$this->set_payload(
+			array(
+				'external_id' => '114',
+				'username'    => 'missing_email_sync',
+			)
+		);
+
+		$this->sso_client->parse_request();
+
+		$this->assertFalse( is_user_logged_in() );
+
+		$log = $this->get_last_log();
+		$this->assertMatchesRegularExpression( '/"code":"missing_email"/', $log );
+    }
+
+    /**
      * parse_request does not link a logged in user with a blank email when the response has no email.
      */
     public function test_parse_request_logged_in_missing_email() {

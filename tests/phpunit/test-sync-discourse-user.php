@@ -266,6 +266,33 @@ class SyncDiscourseUserTest extends UnitTest {
     }
 
     /**
+     * update_user matches by email when a user confirms their email and the DiscourseConnect Client is enabled.
+     */
+    public function test_update_user_confirmed_email_match_by_email_with_sso_client() {
+		$linked_id = $this->update_user_by_email(
+			'user_confirmed_email',
+			array(
+				'enable-sso'               => 0,
+				'sso-client-enabled'       => 1,
+				'webhook-match-user-email' => 1,
+			)
+		);
+
+		$this->assertNotEmpty( $linked_id );
+    }
+
+    /**
+     * update_user does not fire the user updated action when a user confirms their email.
+     */
+    public function test_update_user_confirmed_email_does_not_fire_user_updated_action() {
+		$fired = did_action( 'wpdc_webhook_user_updated' );
+
+		$this->update_user_by_email( 'user_confirmed_email', array( 'webhook-match-user-email' => 1 ) );
+
+		$this->assertSame( $fired, did_action( 'wpdc_webhook_user_updated' ) );
+    }
+
+    /**
      * update_user creates the right logs if unable to find user.
      */
     public function test_update_user_unable_to_find_user() {
