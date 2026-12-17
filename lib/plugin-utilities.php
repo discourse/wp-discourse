@@ -378,6 +378,10 @@ trait PluginUtilities {
 	 * @return object \WP_Error
 	 */
 	protected function get_discourse_user_by_email( $email ) {
+		if ( empty( $email ) ) {
+			return new \WP_Error( 'wpdc_param_error', 'An email address is required to retrieve a user by their email address.' );
+		}
+
 		$path = '/admin/users/list/all.json';
 		$path = add_query_arg(
 			array(

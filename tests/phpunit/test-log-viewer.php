@@ -112,4 +112,27 @@ class LogViewerTest extends UnitTest {
             $this->viewer->get_logs()
         );
     }
+
+    /**
+     * Meta file should include settings with "key" in their name, but not the API key.
+     */
+    public function test_metafile_excludes_api_key_only() {
+        $option_groups = get_option( 'discourse_option_groups' );
+        $connect       = get_option( 'discourse_connect' );
+        $publish       = get_option( 'discourse_publish' );
+
+        update_option( 'discourse_option_groups', array( 'discourse_connect', 'discourse_publish' ) );
+        update_option( 'discourse_connect', array( 'api-key' => 'secret-api-key' ) );
+        update_option( 'discourse_publish', array( 'single-user-api-key-publication' => 1 ) );
+
+        $method   = new \ReflectionMethod( $this->viewer, 'build_metafile_contents' );
+        $contents = $method->invoke( $this->viewer );
+
+        update_option( 'discourse_option_groups', $option_groups );
+        update_option( 'discourse_connect', $connect );
+        update_option( 'discourse_publish', $publish );
+
+        $this->assertStringContainsString( 'single-user-api-key-publication - 1', $contents );
+        $this->assertStringNotContainsString( 'secret-api-key', $contents );
+    }
 }

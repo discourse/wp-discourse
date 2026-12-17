@@ -80,6 +80,25 @@ class UtilitiesTest extends UnitTest {
     }
 
     /**
+     * get_discourse_user_by_email does not return a user for an empty email.
+     */
+    public function test_get_discourse_user_by_email_empty_email() {
+        $this->mock_remote_post_success( 'users' );
+        $discourse_user = Utilities::get_discourse_user_by_email( '' );
+        $this->assertTrue( is_wp_error( $discourse_user ) );
+    }
+
+    /**
+     * get_discourse_user does not match a user with an empty email.
+     */
+    public function test_get_discourse_user_match_by_empty_email() {
+        $this->mock_remote_post_success( 'users' );
+        $user_id        = self::factory()->user->create( array( 'user_email' => '' ) );
+        $discourse_user = Utilities::get_discourse_user( $user_id, true );
+        $this->assertTrue( is_wp_error( $discourse_user ) );
+    }
+
+    /**
      * sync_sso_record syncs the sso record.
      */
     public function test_sync_sso_record() {

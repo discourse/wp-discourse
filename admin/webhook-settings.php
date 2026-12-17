@@ -187,7 +187,7 @@ class WebhookSettings {
 			// translators: Discourse webhook description. Placeholder: discourse_webhook_url, webhook_payload_url.
 			__(
         '<strong>URL:</strong><code>%2$s</code>
-         <strong>Events:</strong> "User is created", "User is Updated".',
+         <strong>Events:</strong> "User is created", "User is updated", "User confirmed e-mail".',
 				'wp-discourse'
 			),
 			$discourse_webhooks_url,
@@ -217,7 +217,7 @@ class WebhookSettings {
 				'wp-discourse'
 			),
 			__(
-				'Update Userdata will attempt to match users by email if other methods of matching have not worked.',
+				'Update Userdata will match users by email when a Discourse user confirms their email, if other methods of matching have not worked.',
 				'wp-discourse'
 			)
 		);

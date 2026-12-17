@@ -43,9 +43,18 @@ class Client extends SSOClientBase {
 
 		if ( $sso_client_enabled && 'profile.php' === $pagenow ) {
 			$user_id           = get_current_user_id();
+			$missing_email     = get_user_meta( $user_id, 'discourse_missing_email', true );
 			$mismatched_emails = get_user_meta( $user_id, 'discourse_mismatched_emails', true );
 
-			if ( $mismatched_emails ) {
+			if ( $missing_email ) {
+				$error_message = '<div class="notice notice-error is-dismissible"><p>' .
+					__( 'Discourse did not supply an email address for your account, so it could not be linked. Contact a site administrator.', 'wp-discourse' ) .
+					'</p></div>';
+
+				delete_user_meta( $user_id, 'discourse_missing_email' );
+
+				echo wp_kses_post( $error_message );
+			} elseif ( $mismatched_emails ) {
 				$error_message = __(
 					'<div class="notice notice-error is-dismissible"><p>To link an existing WordPress account with Discourse,
                      the email addresses of both accounts must match. Make sure you are logged into the correct Discourse account.
@@ -157,6 +166,12 @@ class Client extends SSOClientBase {
 			return;
 		}
 
+		if ( empty( $this->options['sso-client-allow-missing-email'] ) && ! $this->get_sso_response( 'email' ) ) {
+			$error = new \WP_Error( 'missing_email', __( "Discourse did not send an email address. Add email to Discourse's discourse connect provider claims setting, or enable Allow Logins Without Email.", 'wp-discourse' ) );
+			$this->handle_errors( $error, 'parse_request.missing_email' );
+			return;
+		}
+
 		$user_id = $this->get_user_id();
 
 		if ( is_wp_error( $user_id ) ) {
@@ -215,7 +230,12 @@ class Client extends SSOClientBase {
 				}
 
 				$discourse_email = $this->get_sso_response( 'email' );
-				$wp_email        = wp_get_current_user()->user_email;
+				if ( empty( $discourse_email ) ) {
+					update_user_meta( $user_id, 'discourse_missing_email', 1 );
+					return $this->redirect_to( get_edit_profile_url() );
+				}
+
+				$wp_email = wp_get_current_user()->user_email;
 				if ( $discourse_email === $wp_email ) {
 					update_user_meta( $user_id, 'discourse_sso_user_id', $this->get_sso_response( 'external_id' ) );
 					update_user_meta( $user_id, 'discourse_sso_client_synced', 1 );
@@ -235,9 +255,10 @@ class Client extends SSOClientBase {
 			);
 
 			$user_query_results = $user_query->get_results();
+			$email              = $this->get_sso_response( 'email' );
 
-			if ( empty( $user_query_results ) && ! empty( $this->options['sso-client-sync-by-email'] ) ) {
-				$user = get_user_by( 'email', $this->get_sso_response( 'email' ) );
+			if ( empty( $user_query_results ) && ! empty( $email ) && ! empty( $this->options['sso-client-sync-by-email'] ) ) {
+				$user = get_user_by( 'email', $email );
 				if ( $user ) {
 
 					return $user->ID;
@@ -249,12 +270,16 @@ class Client extends SSOClientBase {
         }
 
 			if ( empty( $user_query_results ) ) {
+				if ( empty( $email ) ) {
+					return new \WP_Error( 'missing_email', __( 'Discourse did not send an email address, which is needed to create a user.', 'wp-discourse' ) );
+				}
+
         $user_password = wp_generate_password( 12, true );
 
         $user_id = wp_create_user(
             $this->get_sso_response( 'username' ),
             $user_password,
-            $this->get_sso_response( 'email' )
+            $email
         );
 
         do_action( 'wpdc_sso_client_after_create_user', $user_id );
@@ -388,6 +413,11 @@ class Client extends SSOClientBase {
 					$errors->add( 'discourse_sso_no_matching_user', $message );
             break;
 
+				case 'missing_email':
+					$message = __( 'Discourse did not supply an email address for your account.', 'wp-discourse' );
+					$errors->add( 'discourse_sso_missing_email', $message );
+					break;
+
 				default:
 					$message = __( 'Unhandled Error', 'wp-discourse' );
 					$errors->add( 'discourse_sso_unhandled_error', $message );
@@ -457,14 +487,18 @@ class Client extends SSOClientBase {
 			return null;
 		}
 
-		if ( ! is_string( $email ) || ! is_email( $email ) || sanitize_email( $email ) !== $email ) {
-			return null;
+		unset( $response['email'] );
+
+		if ( '' !== $email ) {
+			if ( ! is_string( $email ) || ! is_email( $email ) || sanitize_email( $email ) !== $email ) {
+				return null;
+			}
+
+			$response['email'] = $email;
 		}
 
-		$response['email'] = $email;
-
-		if ( ! empty( $return_key ) && isset( $response[ $return_key ] ) ) {
-			return $response[ $return_key ];
+		if ( ! empty( $return_key ) ) {
+			return isset( $response[ $return_key ] ) ? $response[ $return_key ] : null;
 		}
 
 		return $response;

@@ -273,6 +273,17 @@ class SSOSettings {
 			);
 
 			add_settings_field(
+				'discourse_sso_client_allow_missing_email',
+				__( 'Allow Logins Without Email', 'wp-discourse' ),
+				array(
+					$this,
+					'sso_client_allow_missing_email_checkbox',
+				),
+				'discourse_sso_client',
+				'discourse_sso_client_settings_section'
+			);
+
+			add_settings_field(
 				'discourse_sso_client_sync_logout',
 				__( 'Sync Logout with Discourse', 'wp-discourse' ),
 				array(
@@ -622,9 +633,21 @@ class SSOSettings {
 				"Used for syncing a WordPress account created through the WordPress registration process with
             an account created by the same user on Discourse. If not enabled, accounts can be synced by clicking on the
             'Link account with Discourse' link on the user's profile page. Accounts created through the DiscourseConnect login process
-             are automatically synced.",
+             are automatically synced. Requires Discourse to send users' email addresses.",
 				'wp-discourse'
 			)
+		);
+	}
+
+	/**
+	 * Outputs markup for the sso-client-allow-missing-email checkbox.
+	 */
+	public function sso_client_allow_missing_email_checkbox() {
+		$this->form_helper->checkbox_input(
+			'sso-client-allow-missing-email',
+			'discourse_sso_client',
+			__( 'Allow logins when Discourse does not send email addresses.', 'wp-discourse' ),
+			__( "Enable this if you have removed 'email' from Discourse's 'discourse connect provider claims' setting.", 'wp-discourse' )
 		);
 	}
 

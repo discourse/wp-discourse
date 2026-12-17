@@ -35,6 +35,7 @@ class SyncDiscourseUser extends DiscourseBase {
     $this->supported_events = array(
         'user_created',
         'user_updated',
+        'user_confirmed_email',
     );
 	}
 
@@ -86,13 +87,15 @@ class SyncDiscourseUser extends DiscourseBase {
 				$wordpress_user = get_user_by( 'id', $external_id );
 				}
 
-			if ( ! $wordpress_user && ! empty( $discourse_email ) ) {
-        $wordpress_user = get_user_by( 'email', $discourse_email );
-				}
+			if ( ! $wordpress_user && ! empty( $this->options['enable-sso'] ) && empty( $this->options['sso-client-enabled'] ) && ! empty( $discourse_email ) ) {
+				$wordpress_user = get_user_by( 'email', $discourse_email );
+			}
     }
 
-    if ( 'user_updated' === $data->event ) {
-			do_action( 'wpdc_webhook_user_updated', $discourse_user );
+    if ( in_array( $data->event, array( 'user_updated', 'user_confirmed_email' ), true ) ) {
+			if ( 'user_updated' === $data->event ) {
+				do_action( 'wpdc_webhook_user_updated', $discourse_user );
+			}
 
 			if ( $external_id ) {
 			    $wordpress_user = get_user_by( 'id', $external_id );
@@ -114,7 +117,7 @@ class SyncDiscourseUser extends DiscourseBase {
             }
 					}
 
-			if ( ! $wordpress_user && ! empty( $this->options['webhook-match-user-email'] ) && ! empty( $discourse_email ) ) {
+			if ( ! $wordpress_user && 'user_confirmed_email' === $data->event && ! empty( $this->options['webhook-match-user-email'] ) && ! empty( $discourse_email ) ) {
 			    $wordpress_user = get_user_by( 'email', $discourse_email );
 				}
     }
