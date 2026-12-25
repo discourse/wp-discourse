@@ -1,6 +1,6 @@
 <?php
 /**
- * Allows for Single Sign On between between WordPress and Discourse.
+ * Allows for Single Sign On between WordPress and Discourse.
  *
  * @package WPDiscourse\DiscourseSSO
  */
