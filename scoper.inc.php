@@ -108,7 +108,7 @@ return [
     // A way to achieve this is by specifying a list of classes to not prefix with the following configuration key. Note
     // that this does not work with functions or constants neither with classes belonging to the global namespace.
     //
-    // Fore more see https://github.com/humbug/php-scoper#whitelist
+    // For more, see https://github.com/humbug/php-scoper#whitelist
     'whitelist' => [
         // 'PHPUnit\Framework\TestCase',   // A specific class
         // 'PHPUnit\Framework\*',          // The whole namespace
